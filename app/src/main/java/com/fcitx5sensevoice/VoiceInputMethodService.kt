@@ -234,7 +234,7 @@ class VoiceInputMethodService : InputMethodService() {
                                 val symbols = listOf(
                                     listOf("1","2","3","4","5","6","7","8","9","0"),
                                     listOf("@","#","\\$","%","&","-","+","(",")","/"),
-                                    listOf("SHIFT","*","\"","' ",":",";","!","?","DEL"),
+                                    listOf("=","*","\\"","'",":",";","!","?","DEL"),
                                     listOf("ABC",",","SPACE",".","ENTER")
                                 )
                                 showSymbolKeyboard(container, symbols)
@@ -268,7 +268,7 @@ class VoiceInputMethodService : InputMethodService() {
             }
             keys.forEach { key ->
                 val label = when (key) {
-                    "SHIFT" -> "⇧"; "DEL" -> "⌫"; "SPACE" -> "English"; "ENTER" -> "↵"; "ABC" -> "ABC"; else -> key
+                    "SHIFT" -> "⇧"; "DEL" -> "⌫"; "SPACE" -> "空格"; "ENTER" -> "↵"; "ABC" -> "ABC"; else -> key
                 }
                 val weight = if (key in listOf("SHIFT","DEL","ABC","ENTER")) 1.5f else if (key == "SPACE") 4f else 1f
                 val v = TextView(this).apply {
