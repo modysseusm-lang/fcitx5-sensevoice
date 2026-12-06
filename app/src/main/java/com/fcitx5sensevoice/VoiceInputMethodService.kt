@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
@@ -15,6 +17,8 @@ import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.LayoutInflater
+import android.view.Gravity
+import android.view.ViewGroup
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -22,6 +26,7 @@ import android.view.animation.LinearInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import android.widget.TextView
 import java.util.concurrent.Executors
@@ -62,6 +67,7 @@ class VoiceInputMethodService : InputMethodService() {
     private var longPressTriggered = false
     private var deletePressed = false
     private var deleteRepeating = false
+    private var keyboardShifted = false
 
     private val longPressRunnable = Runnable {
         if (microphonePressed && recorder.state in setOf(AudioRecorderState.IDLE, AudioRecorderState.ERROR)) {
@@ -162,8 +168,132 @@ class VoiceInputMethodService : InputMethodService() {
                 setOnTouchListener(::onMicrophoneTouch)
             }
             view.findViewById<ImageButton>(R.id.enter).setOnClickListener { sendEnterOrEditorAction() }
+            setupKeyboard(view.findViewById(R.id.keyboard_container))
             renderIdleState()
         }
+
+    private fun setupKeyboard(container: LinearLayout) {
+        container.removeAllViews()
+        val rows = listOf(
+            listOf("q","w","e","r","t","y","u","i","o","p"),
+            listOf("a","s","d","f","g","h","j","k","l"),
+            listOf("SHIFT","z","x","c","v","b","n","m","DEL"),
+            listOf("?123",",","SPACE",".","ENTER")
+        )
+        rows.forEachIndexed { rowIndex, keys ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+                ).apply {
+                    topMargin = 2
+                    bottomMargin = 2
+                }
+            }
+            keys.forEach { key ->
+                val label = when (key) {
+                    "SHIFT" -> "⇧"
+                    "DEL" -> "⌫"
+                    "SPACE" -> "English"
+                    "ENTER" -> "↵"
+                    "?123" -> "?123"
+                    else -> if (keyboardShifted) key.uppercase() else key
+                }
+                val weight = when (key) {
+                    "SHIFT", "DEL", "?123", "ENTER" -> 1.45f
+                    "SPACE" -> 4.2f
+                    else -> 1f
+                }
+                val keyView = TextView(this).apply {
+                    text = label
+                    gravity = Gravity.CENTER
+                    textSize = if (key.length == 1) 19f else 14f
+                    setTextColor(Color.rgb(35, 39, 45))
+                    background = GradientDrawable().apply {
+                        setColor(if (key in listOf("SHIFT","DEL","?123","ENTER")) Color.rgb(190, 199, 211) else Color.WHITE)
+                        cornerRadius = 8f
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    setPadding(2, 0, 2, 0)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight).apply {
+                        marginStart = 2
+                        marginEnd = 2
+                    }
+                    setOnClickListener {
+                        when (key) {
+                            "SHIFT" -> {
+                                keyboardShifted = !keyboardShifted
+                                setupKeyboard(container)
+                            }
+                            "DEL" -> deletePreviousCharacter()
+                            "SPACE" -> currentInputConnection?.commitText(" ", 1)
+                            "ENTER" -> sendEnterOrEditorAction()
+                            "?123" -> {
+                                val symbols = listOf(
+                                    listOf("1","2","3","4","5","6","7","8","9","0"),
+                                    listOf("@","#","$","%","&","-","+","(",")","/"),
+                                    listOf("SHIFT","*","\"","' ",":",";","!","?","DEL"),
+                                    listOf("ABC",",","SPACE",".","ENTER")
+                                )
+                                showSymbolKeyboard(container, symbols)
+                            }
+                            else -> {
+                                currentInputConnection?.commitText(if (keyboardShifted) key.uppercase() else key, 1)
+                                if (keyboardShifted) {
+                                    keyboardShifted = false
+                                    setupKeyboard(container)
+                                }
+                            }
+                        }
+                    }
+                }
+                row.addView(keyView)
+            }
+            container.addView(row)
+        }
+    }
+
+    private fun showSymbolKeyboard(container: LinearLayout, rows: List<List<String>>) {
+        container.removeAllViews()
+        rows.forEach { keys ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                    topMargin = 2
+                    bottomMargin = 2
+                }
+            }
+            keys.forEach { key ->
+                val label = when (key) {
+                    "SHIFT" -> "⇧"; "DEL" -> "⌫"; "SPACE" -> "English"; "ENTER" -> "↵"; "ABC" -> "ABC"; else -> key
+                }
+                val weight = if (key in listOf("SHIFT","DEL","ABC","ENTER")) 1.5f else if (key == "SPACE") 4f else 1f
+                val v = TextView(this).apply {
+                    text = label; gravity = Gravity.CENTER; textSize = 17f
+                    setTextColor(Color.rgb(35,39,45))
+                    background = GradientDrawable().apply {
+                        setColor(if (key in listOf("SHIFT","DEL","ABC","ENTER")) Color.rgb(190,199,211) else Color.WHITE)
+                        cornerRadius = 8f
+                    }
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight).apply { marginStart=2; marginEnd=2 }
+                    setOnClickListener {
+                        when (key) {
+                            "ABC" -> setupKeyboard(container)
+                            "DEL" -> deletePreviousCharacter()
+                            "SPACE" -> currentInputConnection?.commitText(" ",1)
+                            "ENTER" -> sendEnterOrEditorAction()
+                            else -> currentInputConnection?.commitText(key,1)
+                        }
+                    }
+                }
+                row.addView(v)
+            }
+            container.addView(row)
+        }
+    }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         inputViewActive = false
