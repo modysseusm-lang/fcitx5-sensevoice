@@ -195,7 +195,7 @@ class VoiceInputMethodService : InputMethodService() {
                 val label = when (key) {
                     "SHIFT" -> "⇧"
                     "DEL" -> "⌫"
-                    "SPACE" -> "English"
+                    "SPACE" -> "空格"
                     "ENTER" -> "↵"
                     "?123" -> "?123"
                     else -> if (keyboardShifted) key.uppercase() else key
